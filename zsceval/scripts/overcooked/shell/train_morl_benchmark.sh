@@ -74,7 +74,9 @@ team_flag=()
 # under `anchored` would otherwise be silently mixed with the `default` runs it
 # exists to supersede.
 exp_suffix=${EXP_SUFFIX:-}
-# EXTRA_FLAGS is appended to every arm's command line, e.g. the timed-order env:
+# EXTRA_FLAGS is appended to every arm's command line, e.g. the timed-order env.
+# It comes last, so it overrides the defaults below (argparse keeps the last value);
+# before 8 Dec 2026 it came before --ppo_epoch, so "--ppo_epoch 5" was silently ignored:
 #   EXTRA_FLAGS="--timed_orders" EXP_SUFFIX=-timed bash shell/train_morl_benchmark.sh unident_s_m bench_sp
 # Give it an EXP_SUFFIX too, for the same reason as above.
 read -r -a extra_flags <<< "${EXTRA_FLAGS:-}"
@@ -225,11 +227,12 @@ do
     --num_mini_batch ${num_mini_batch} --episode_length ${episode_length} \
     --num_env_steps ${num_env_steps} --reward_shaping_horizon ${reward_shaping_horizon} \
     --overcooked_version ${version} \
-    "${morl_flags[@]}" "${extra_flags[@]}" \
+    "${morl_flags[@]}" \
     --ppo_epoch ${ppo_epoch} --entropy_coefs ${entropy_coefs} --entropy_coef_horizons ${entropy_coef_horizons} \
     --cnn_layers_params "32,3,1,1 64,3,1,1 32,3,1,1" --use_recurrent_policy \
     --use_proper_time_limits \
     --save_interval 25 --log_interval 10 --use_eval --eval_interval 50 --eval_episodes 12 \
     --wandb_tags morl-benchmark ${arm}${exp_suffix} ${objectives} \
+    "${extra_flags[@]}" \
     --wandb_name $WANDB_ENTITY || exit 1
 done
