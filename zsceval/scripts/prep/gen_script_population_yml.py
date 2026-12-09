@@ -165,8 +165,13 @@ def main():
     out = osp.join(POLICY_POOL, args.layout, "fcp", "s2", f"train-{args.name}.yml")
     os.makedirs(osp.dirname(out), exist_ok=True)
     # Concurrent array tasks all write this file; a rename is atomic, so none
-    # of them can read a half-written population.
-    tmp = f"{out}.{os.getpid()}.tmp"
+    # of them can read a half-written population. The temporary name must be
+    # unique across nodes: tasks started together on fresh nodes can share a pid,
+    # and then one task's rename takes the other's file (pantry_cx, 9 Dec 2026).
+    import socket
+    import uuid
+
+    tmp = f"{out}.{socket.gethostname()}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp"
     with open(tmp, "w") as f:
         f.write("\n".join(lines) + "\n")
     os.replace(tmp, out)
