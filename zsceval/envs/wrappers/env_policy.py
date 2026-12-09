@@ -48,6 +48,11 @@ class PartialPolicyEnv:
         # every seat, but the pool can hold policies trained at different widths
         # -- see the slice in `step`.
         self.policy_obs_width = [None for _ in range(self.num_agents)]
+        # A population entry may carry `epsilon: p`: that frozen partner then
+        # takes a uniformly random legal move with probability p each step. It
+        # turns any learned agent into an unreliable partner without domain
+        # knowledge (Experiment B, Dec 2026). Absent or 0: unchanged behaviour.
+        self.policy_epsilon = [0.0 for _ in range(self.num_agents)]
 
         self.observation_space, self.share_observation_space, self.action_space = (
             self.__env.observation_space,
@@ -126,6 +131,7 @@ class PartialPolicyEnv:
                     self.policy[a] = policy
                     self.policy_name[a] = policy_name
                     self.agent_policy_id[a] = policy_info["id"]
+                    self.policy_epsilon[a] = float(policy_info.get("epsilon", 0.0) or 0.0)
                     obs_space = policy_config[1]
                     self.policy_obs_width[a] = (
                         obs_space.shape[-1] if getattr(obs_space, "shape", None) else None
@@ -169,6 +175,9 @@ class PartialPolicyEnv:
                     masks=np.array([self.mask[a]]),
                     available_actions=np.array([self.available_actions[a]]),
                 )[0]
+                if self.policy_epsilon[a] > 0 and np.random.random() < self.policy_epsilon[a]:
+                    legal = np.flatnonzero(np.asarray(self.available_actions[a]).reshape(-1))
+                    actions[a] = np.array([np.random.choice(legal) if len(legal) else 4])
             else:
                 assert actions[a] is not None, f"Agent {a} is given NoneType action."
         obs, share_obs, reward, done, info, available_actions = self.__env.step(actions)
